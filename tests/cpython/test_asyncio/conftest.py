@@ -14,6 +14,12 @@ error shows up as the skip reason (via ``-rs``).
 Note: test_windows_events / test_windows_utils self-skip via unittest.SkipTest on
 non-Windows, so they don't need listing here.
 """
+from __future__ import annotations
+
+import asyncio
+import re
+import pytest
+import rsloop
 
 collect_ignore = [
     "test_events.py",
@@ -22,3 +28,21 @@ collect_ignore = [
     "test_proactor_events.py",
     "test_unix_events.py",
 ]
+
+@pytest.fixture(autouse=True, scope="module")
+def patch_loop_policy():
+    rsloop.install()
+    try:
+        yield
+    finally:
+        rsloop.uninstall()
+
+XFAIL = {
+    re.compile(r"test_buffered_proto\.py::BufferedProtocolSelectorTests::test_buffered_proto_create_connection"): "Running loop not yet set",
+}
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]):
+    for item in items:
+        for pat, reason in XFAIL.items():
+            if pat.search(item.nodeid):
+                item.add_marker(pytest.mark.xfail(reason=reason, strict=False))

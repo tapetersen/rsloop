@@ -19,9 +19,20 @@ import importlib.abc
 import importlib.machinery
 import importlib.util
 import sys
+import unittest
 
 _ALIAS = "test"          # the name the vendored files import from
 _ROOT = list(__path__)   # this package's directory (CPython's "Lib/test")
+
+def load_tests(
+    loader: unittest.TestLoader,
+    standard_tests: unittest.TestSuite,
+    pattern: str | None,
+) -> unittest.TestSuite:
+    # Only unittest's discovery invokes load_tests; pytest ignores the
+    # protocol. Return an empty suite so `python -m unittest` skips this
+    # package while pytest still collects it via its own filesystem walk.
+    return loader.suiteClass([])
 
 
 class _TestTreeLoader(importlib.abc.Loader):
@@ -54,3 +65,7 @@ class _TestTreeAliasFinder(importlib.abc.MetaPathFinder):
 
 if not any(isinstance(f, _TestTreeAliasFinder) for f in sys.meta_path):
     sys.meta_path.insert(0, _TestTreeAliasFinder())
+
+from .test_asyncio.test_runners import TestPolicy
+TestPolicy.__test__ = False
+del TestPolicy

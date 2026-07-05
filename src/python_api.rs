@@ -1705,6 +1705,20 @@ impl PyLoop {
             .default_executor = executor;
     }
 
+    #[getter(_default_executor)]
+    fn get_default_executor(&self) -> Option<Py<PyAny>> {
+        Python::attach(|py| {
+            self.core
+                .state
+                .lock()
+                .expect("poisoned loop state")
+                .default_executor
+                .as_ref()
+                .map(|factory| factory.clone_ref(py))
+        })
+    }
+
+
     #[getter]
     fn slow_callback_duration(&self) -> f64 {
         self.core
